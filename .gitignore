@@ -1,0 +1,49 @@
+# .NET / Build / Publish
+bin/
+obj/
+publish/
+out/
+logs/
+*.log
+TestResults/
+DisparadorAgendado.Api/wwwroot/
+
+# Banco de dados local (SQLite)
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+
+# Segredos / Ambiente local
+.env
+.env.*
+appsettings.Local.json
+appsettings.*.local.json
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+out-tsc/
+coverage/
+npm-debug.log*
+yarn-error.log*
+
+# IDEs / Editores
+.vs/
+.idea/
+.vscode/
+.history/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+Desktop.ini

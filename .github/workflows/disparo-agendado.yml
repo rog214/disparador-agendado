@@ -1,0 +1,32 @@
+name: Disparo Agendado
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  executar-disparos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Acionar endpoint de disparos na API .NET
+        env:
+          API_URL: ${{ secrets.DISPARADOR_API_URL }}
+          CRON_KEY: ${{ secrets.DISPARADOR_CRON_KEY }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "Erro: configure o secret DISPARADOR_API_URL nas configurações do repositório."
+            exit 1
+          fi
+
+          URL_LIMPA="${API_URL%/}"
+          echo "Acionando ${URL_LIMPA}/api/disparos/executar ..."
+
+          curl --fail-with-body \
+            --silent \
+            --show-error \
+            --max-time 90 \
+            --request POST \
+            --header "X-Chave-Cron: ${CRON_KEY}" \
+            "${URL_LIMPA}/api/disparos/executar"
+          echo ""

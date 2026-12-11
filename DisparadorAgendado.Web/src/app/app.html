@@ -1,0 +1,283 @@
+<div class="pagina">
+  <header class="cabecalho">
+    <div class="cabecalho-topo">
+      <div class="marca">
+        <span class="marca-icone" aria-hidden="true">
+          <app-icone nome="pulso" [tamanho]="20" [espessura]="2" />
+        </span>
+        <h1>Disparador Agendado</h1>
+      </div>
+
+      <div class="cabecalho-acoes">
+        <div class="selo-motor" role="status" aria-live="polite">
+          <span class="ponto-status" [class]="seloMotor().classePonto" aria-hidden="true"></span>
+          <span>{{ seloMotor().texto }}</span>
+        </div>
+
+        <button
+          type="button"
+          class="botao-icone botao-tema"
+          [title]="rotuloBotaoTema()"
+          [attr.aria-label]="rotuloBotaoTema()"
+          [attr.aria-pressed]="temaService.ehEscuro()"
+          (click)="alternarTema()"
+        >
+          <app-icone [nome]="temaService.ehEscuro() ? 'sol' : 'lua'" [tamanho]="16" />
+        </button>
+      </div>
+    </div>
+
+    <p class="cabecalho-descricao">
+      Disparo automático a cada <strong>{{ agendador.intervaloMinutos() }} minutos</strong> para
+      manter seus sites e aplicações sempre ativos.
+    </p>
+  </header>
+
+  <main class="conteudo">
+    <section class="compositor" aria-labelledby="titulo-formulario">
+      <h2 id="titulo-formulario" class="somente-leitor">Agendar nova URL</h2>
+
+      <form class="formulario-url" (ngSubmit)="aoEnviar()" novalidate>
+        <div class="grupo-campo">
+          <label for="campoUrl" class="somente-leitor">URL do site para agendar disparo</label>
+          <span class="icone-campo" aria-hidden="true">
+            <app-icone nome="globo" [tamanho]="16" [espessura]="1.85" />
+          </span>
+          <input
+            #campoUrlEl
+            id="campoUrl"
+            name="url"
+            type="url"
+            inputmode="url"
+            autocomplete="url"
+            spellcheck="false"
+            placeholder="https://seu-projeto.com"
+            [disabled]="agendador.adicionando()"
+            [ngModel]="valorUrl()"
+            (ngModelChange)="aoDigitarUrl($event)"
+            [attr.aria-invalid]="erroFormulario() ? 'true' : null"
+            aria-describedby="erroUrl"
+            required
+          />
+        </div>
+
+        <button type="submit" class="botao-principal" [disabled]="agendador.adicionando()">
+          <app-icone
+            [nome]="agendador.adicionando() ? 'carregando' : 'mais'"
+            [tamanho]="15"
+            [espessura]="2.1"
+          />
+          <span>{{ agendador.adicionando() ? 'Agendando…' : 'Agendar' }}</span>
+        </button>
+      </form>
+
+      @if (erroFormulario(); as mensagemErro) {
+        <p id="erroUrl" class="erro-formulario" role="alert">{{ mensagemErro }}</p>
+      }
+    </section>
+
+    @if (agendador.erroApi(); as erroServidor) {
+      <div class="aviso-api" role="alert">
+        <span>{{ erroServidor }}</span>
+        <button type="button" class="botao-secundario" (click)="recarregar()">
+          Tentar novamente
+        </button>
+      </div>
+    }
+
+    <section class="secao-lista" aria-labelledby="titulo-lista">
+      <div class="barra-lista">
+        <div class="titulo-lista-grupo">
+          <h2 id="titulo-lista">Sites agendados</h2>
+          <span class="contador-pilula">{{ agendador.totalSites() }}</span>
+        </div>
+
+        <div class="acoes-barra">
+          <label class="seletor-ciclo" for="seletorCiclo">
+            <app-icone nome="relogio" [tamanho]="14" [espessura]="1.85" />
+            <span>Ciclo</span>
+            <select
+              id="seletorCiclo"
+              name="ciclo"
+              [ngModel]="agendador.intervaloMinutos()"
+              (ngModelChange)="aoAlterarCiclo($event)"
+              [disabled]="agendador.atualizandoCiclo() || !agendador.estaConectado()"
+              aria-label="Intervalo do ciclo de disparo"
+            >
+              @for (minutos of agendador.intervalosPermitidos; track minutos) {
+                <option [ngValue]="minutos">{{ minutos }} min</option>
+              }
+            </select>
+          </label>
+
+          <button
+            type="button"
+            class="botao-secundario"
+            [disabled]="
+              agendador.totalAtivos() === 0 ||
+              !agendador.estaConectado() ||
+              agendador.disparandoTodos()
+            "
+            (click)="dispararTodos()"
+          >
+            <app-icone [nome]="agendador.disparandoTodos() ? 'carregando' : 'raio'" [tamanho]="14" />
+            <span>{{ agendador.disparandoTodos() ? 'Disparando…' : 'Disparar todos' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="superficie-lista">
+        @if (agendador.carregando() && agendador.sites().length === 0) {
+          <div class="estado-vazio">
+            <p>Carregando sites agendados…</p>
+          </div>
+        } @else if (agendador.sites().length > 0) {
+          <ul class="lista-sites" aria-label="Lista de URLs agendadas para disparo">
+            @for (site of agendador.sites(); track site.id) {
+              @let selo = seloDoSite(site);
+              @let disparando = agendador.estaDisparando(site.id);
+
+              <li class="item-site" [class.pausado]="site.pausado">
+                <div class="site-principal">
+                  <div class="linha-url">
+                    <span class="ponto-status" [class]="selo.classePonto" aria-hidden="true"></span>
+                    <a
+                      class="link-site"
+                      [href]="site.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [title]="site.url"
+                    >
+                      {{ formatarUrl(site.url) }}
+                    </a>
+                    <span class="etiqueta-estado" [class]="selo.classeEtiqueta">{{
+                      selo.rotulo
+                    }}</span>
+                  </div>
+
+                  <div class="meta-site">
+                    <span class="meta-trecho">
+                      @if (site.pausado) {
+                        Agendamento pausado
+                      } @else if (disparando) {
+                        Enviando requisição…
+                      } @else {
+                        Próximo em <span class="meta-mono">{{ contagemRegressiva(site) }}</span>
+                      }
+                    </span>
+
+                    @if (site.ultimoDisparoEm) {
+                      @if (site.ultimoStatus === 'ok') {
+                        <span class="meta-trecho">
+                          Último às {{ horario(site.ultimoDisparoEm) }}
+                          @if (site.ultimoCodigoHttp !== null) {
+                            · HTTP {{ site.ultimoCodigoHttp }}
+                          }
+                          @if (site.ultimaLatenciaMs !== null) {
+                            · {{ site.ultimaLatenciaMs }} ms
+                          }
+                        </span>
+                      } @else {
+                        <span class="meta-trecho meta-erro">
+                          {{ site.ultimoErro || 'Falha de rede' }} às
+                          {{ horario(site.ultimoDisparoEm) }}
+                        </span>
+                      }
+                    }
+
+                    @if (site.totalDisparos > 0) {
+                      <span class="meta-trecho">
+                        {{
+                          site.totalDisparos === 1
+                            ? '1 disparo'
+                            : site.totalDisparos + ' disparos'
+                        }}
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                <div class="acoes-site">
+                  <button
+                    type="button"
+                    class="botao-icone"
+                    [class.girando]="disparando"
+                    [disabled]="site.pausado || disparando || !agendador.estaConectado()"
+                    [title]="
+                      site.pausado ? 'Site pausado' : disparando ? 'Disparando…' : 'Disparar agora'
+                    "
+                    [attr.aria-label]="'Disparar ' + formatarUrl(site.url) + ' agora'"
+                    (click)="dispararSite(site.id)"
+                  >
+                    <app-icone [nome]="disparando ? 'carregando' : 'raio'" [tamanho]="15" />
+                  </button>
+
+                  <button
+                    type="button"
+                    class="botao-icone"
+                    [disabled]="disparando"
+                    [title]="site.pausado ? 'Retomar agendamento' : 'Pausar agendamento'"
+                    [attr.aria-label]="
+                      (site.pausado ? 'Retomar ' : 'Pausar ') + formatarUrl(site.url)
+                    "
+                    (click)="alternarPausa(site.id)"
+                  >
+                    <app-icone [nome]="site.pausado ? 'reproduzir' : 'pausar'" [tamanho]="15" />
+                  </button>
+
+                  <button
+                    type="button"
+                    class="botao-icone perigo"
+                    title="Remover da lista"
+                    [attr.aria-label]="'Remover ' + formatarUrl(site.url)"
+                    (click)="removerSite(site.id)"
+                  >
+                    <app-icone nome="lixeira" [tamanho]="15" />
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="estado-vazio">
+            <div class="icone-vazio" aria-hidden="true">
+              <app-icone nome="pulso" [tamanho]="24" [espessura]="1.65" />
+            </div>
+            <h3>Nenhuma URL na fila de disparo</h3>
+            <p>
+              Adicione o endereço de um site acima para iniciar disparos automáticos a cada
+              {{ agendador.intervaloMinutos() }} minutos.
+            </p>
+          </div>
+        }
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="rodape-autoria">
+      <span class="rodape-prefixo">Desenvolvido por</span>
+      <a
+        class="link-autor"
+        [href]="autor.portfolioUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Portfólio de Roger Fernandes (rogerfr.dev)"
+      >
+        <strong>{{ autor.nome }}</strong>
+        <app-icone nome="seta-externa" [tamanho]="13" [espessura]="2" />
+      </a>
+    </div>
+  </footer>
+</div>
+
+@if (notificacao(); as atual) {
+  <div class="regiao-notificacao" aria-live="polite" aria-atomic="true">
+    <div class="notificacao">
+      <span>{{ atual.mensagem }}</span>
+      @if (atual.permiteDesfazer) {
+        <button type="button" class="acao-notificacao" (click)="desfazerRemocao()">Desfazer</button>
+      }
+    </div>
+  </div>
+}
