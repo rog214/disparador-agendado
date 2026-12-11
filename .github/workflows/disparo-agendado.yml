@@ -27,6 +27,7 @@ jobs:
             --show-error \
             --max-time 90 \
             --request POST \
+            --header "Content-Length: 0" \
             --header "X-Chave-Cron: ${CRON_KEY}" \
             "${URL_LIMPA}/api/disparos/executar"
           echo ""
