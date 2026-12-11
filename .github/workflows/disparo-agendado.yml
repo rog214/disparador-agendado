@@ -20,14 +20,17 @@ jobs:
           fi
 
           URL_LIMPA="${API_URL%/}"
-          echo "Acionando ${URL_LIMPA}/api/disparos/executar ..."
-
-          curl --fail-with-body \
-            --silent \
+          HTTP_CODE=$(curl --silent \
             --show-error \
+            --output /dev/null \
+            --write-out "%{http_code}" \
             --max-time 90 \
             --request POST \
             --header "Content-Length: 0" \
             --header "X-Chave-Cron: ${CRON_KEY}" \
-            "${URL_LIMPA}/api/disparos/executar"
-          echo ""
+            "${URL_LIMPA}/api/disparos/executar")
+
+          echo "HTTP ${HTTP_CODE}"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi
